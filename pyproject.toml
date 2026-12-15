@@ -1,0 +1,41 @@
+[project]
+name = "local-agent-swap"
+version = "0.1.0"
+description = "On-demand OpenAI-compatible proxy for local LLM servers with agent-safe swapping, VRAM/RAM preflight and TTL unloading"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+keywords = ["llm", "openai", "proxy", "llama.cpp", "vllm", "coding-agents"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+    "pydantic>=2.6",
+]
+
+[project.scripts]
+local-agent-swap = "local_agent_swap.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

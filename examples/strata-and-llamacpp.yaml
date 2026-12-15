@@ -1,0 +1,46 @@
+# Two backends sharing one GPU: a llama.cpp server and a Python server (e.g. a Strata-style
+# server.py that spawns its own engine process). Only one is loaded at a time.
+# All paths are placeholders - adjust them to your machine.
+
+server:
+  host: 127.0.0.1          # use 0.0.0.0 to serve your LAN (no auth - put it behind a firewall)
+  port: 8080
+  health_check_timeout: 600  # large models can take minutes to load
+  shutdown_timeout: 20
+
+defaults:
+  ttl: 1800                # unload after 30 min without requests
+  busy_cooldown: 90        # an agent pausing between tool calls keeps its model
+  swap_policy: reject_when_busy
+  min_free_ram_mb: 4096
+  # total_vram_mb: 24576   # set if your GPU's VRAM is not detected correctly
+  # vram_probe_cmd: "my-gpu-tool --free-mib"   # prints free VRAM in MiB
+
+macros:
+  MODELS: /path/to/models
+  LLAMA_SERVER: /path/to/llama.cpp/build/bin/llama-server
+  PYTHON: /path/to/venv/bin/python
+
+models:
+  coder-large:
+    aliases: [coder]
+    cmd: >-
+      ${LLAMA_SERVER} --host 127.0.0.1 --port ${PORT}
+      -m ${MODELS}/coder-32b-q4_k_m.gguf -ngl 99 -c 32768 --jinja
+    upstream_model: coder-32b
+    min_free_vram_mb: 20000
+    busy_cooldown: 120
+
+  strata-chat:
+    cmd: [ "${PYTHON}", "server.py", "--port", "${PORT}", "--model", "${MODELS}/chat-model" ]
+    cwd: /path/to/strata
+    env:
+      PYTHONUNBUFFERED: "1"
+    check_endpoint: /v1/models
+    min_free_vram_mb: 12000
+    ttl: 600
+
+  embed:
+    cmd: ${LLAMA_SERVER} --port ${PORT} -m ${MODELS}/embedding-model.gguf --embedding
+    swap_policy: auto_swap   # small and stateless: swapping it out is always fine
+    busy_cooldown: 0

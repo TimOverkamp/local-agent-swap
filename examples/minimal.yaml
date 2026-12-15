@@ -1,0 +1,5 @@
+# Smallest useful config: one llama.cpp model, started on the first request.
+# Run: local-agent-swap --config examples/minimal.yaml
+models:
+  qwen-coder:
+    cmd: llama-server --port ${PORT} -m /path/to/models/qwen2.5-coder-7b-instruct-q4_k_m.gguf -ngl 99
