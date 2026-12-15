@@ -175,10 +175,16 @@ run through the shell; the first number in its output is used.
 
 - **RAM**: `GlobalMemoryStatusEx` via `ctypes`.
 - **VRAM** (any vendor): used memory from the `GPU Adapter Memory` performance counter
-  (`DedicatedUsage`, via the non-localized CIM class, so it works on German/other-language
-  Windows), total from the display adapter's `HardwareInformation.qwMemorySize` registry value.
-  One PowerShell call per check (~0.5 s). If the total is missing or wrong, set
-  `total_vram_mb`; for full control, set `vram_probe_cmd`.
+  (via the non-localized CIM class, so it works on German/other-language Windows), total from
+  the display adapter's `HardwareInformation.qwMemorySize` registry value. One PowerShell call
+  per check (~0.5 s). If the total is missing or wrong, set `total_vram_mb`; for full control,
+  set `vram_probe_cmd`.
+- Used VRAM is `max(DedicatedUsage, TotalCommitted - SharedUsage)`, not just `DedicatedUsage`:
+  Windows pages the VRAM of an idle process out to system RAM (observed with Vulkan llama.cpp
+  and Ollama on AMD about 40 s after their last request). Task Manager then shows that VRAM
+  as free, but the allocations still exist and come back with the next request, so the
+  preflight counts them as used. Side effect for such backends: the first request after an
+  idle pause pays the page-in (seconds), and system RAM holds the paged-out copy meanwhile.
 - Stopping runs `cmd_stop` if set, then always `taskkill /F /T /PID <pid>` to remove the tree.
   Processes that were already orphaned before that (the leader exited but a child lives on)
   are not found by `taskkill /T`; give such backends a `cmd_stop` that stops the child too.

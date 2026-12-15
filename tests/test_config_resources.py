@@ -84,6 +84,18 @@ def test_windows_vram_parsing():
     assert resources.parse_windows_vram("") is None
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="runs the real PowerShell probe")
+def test_windows_vram_probe_runs():
+    # The script itself must run cleanly; CI runners may have no GPU counters to report.
+    out = resources._run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                          resources.WINDOWS_VRAM_PS])
+    assert out is not None
+    gpu = resources.parse_windows_vram(out)
+    if gpu is not None:
+        total, used = gpu
+        assert used >= 0 and (total is None or total > 0)
+
+
 def test_windows_vram_uses_total_override(monkeypatch):
     monkeypatch.setattr(resources.sys, "platform", "win32")
     monkeypatch.setattr(resources, "gpu_windows", lambda: (None, 4096))

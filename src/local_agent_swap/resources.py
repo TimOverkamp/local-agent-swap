@@ -17,12 +17,19 @@ log = logging.getLogger(__name__)
 MIB = 1024 * 1024
 SYSFS_DRM = "/sys/class/drm"
 
-# Registry total (64-bit, unlike WMI AdapterRAM) and perf-counter dedicated usage, both in bytes.
+# Registry total (64-bit, unlike WMI AdapterRAM) and perf-counter VRAM usage, both in bytes.
 # The CIM class names are not localized, unlike Get-Counter paths.
+# Usage is max(DedicatedUsage, TotalCommitted - SharedUsage): WDDM pages the VRAM of an idle
+# process out to system RAM (seen with Vulkan llama.cpp / Ollama on AMD ~40 s after the last
+# request). DedicatedUsage then drops to ~0 although the allocations still exist and are paged
+# back in on the next request. They stay in TotalCommitted, which also holds the allocations
+# that live in system memory (SharedUsage).
 WINDOWS_VRAM_PS = r"""
 $cls = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
 $u = (Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUAdapterMemory `
-      -ErrorAction SilentlyContinue | Measure-Object DedicatedUsage -Maximum).Maximum
+      -ErrorAction SilentlyContinue | ForEach-Object {
+        [math]::Max([double]$_.DedicatedUsage, [double]$_.TotalCommitted - [double]$_.SharedUsage)
+      } | Measure-Object -Maximum).Maximum
 $t = (Get-ItemProperty "$cls\0*" -ErrorAction SilentlyContinue |
       ForEach-Object { $_.'HardwareInformation.qwMemorySize' } |
       Where-Object { $_ -is [long] } | Measure-Object -Maximum).Maximum
